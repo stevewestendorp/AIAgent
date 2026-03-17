@@ -1,17 +1,24 @@
 import os
 from dotenv import load_dotenv
-
 from google import genai
-
-load_dotenv()
-api_key = os.getenv("GEMINI_API_KEY")
-if api_key is None:
-    raise RuntimeError("GEMINI_API_KEY not found in environment variables. Please set it in the .env file.")
-
-client = genai.Client(api_key=api_key)
+import argparse
+from google.genai import types
 
 def main():
-    response = client.models.generate_content(model='gemini-2.5-flash', contents="Why is Boot.dev such a great place to learn backend development? Use one paragraph maximum.")
+    load_dotenv()
+    api_key = os.getenv("GEMINI_API_KEY")
+    if api_key is None:
+        raise RuntimeError("GEMINI_API_KEY not found in environment variables. Please set it in the .env file.")
+
+    client = genai.Client(api_key=api_key)
+
+    parser = argparse.ArgumentParser(description="Generate content with GEMINI API")
+    parser.add_argument("user_prompt", type=str, help="The user's prompt for the AI model")
+    args = parser.parse_args()
+
+    messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
+
+    response = client.models.generate_content(model='gemini-2.5-flash', contents=messages)
 
     if response.usage_metadata is None:
       raise RuntimeError("Usage metadata is missing from the response. Cannot retrieve token counts.")
