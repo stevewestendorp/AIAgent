@@ -4,7 +4,7 @@ from google import genai
 import argparse
 from google.genai import types
 from prompts import system_prompt
-from call_function import available_functions
+from call_function import available_functions, call_function
 
 def main():
     load_dotenv()
@@ -23,6 +23,8 @@ def main():
 
     response = client.models.generate_content(model='gemini-2.5-flash', contents=messages, config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt))
 
+    function_results = []
+
     if response.usage_metadata is None:
       raise RuntimeError("Usage metadata is missing from the response. Cannot retrieve token counts.")
     if args.verbose:
@@ -32,7 +34,23 @@ def main():
     if response.function_calls:
         print("Function Calls:")
         for call in response.function_calls:
-            print(f"Calling function: {call.name}({call.args})")
+            function_call_result = call_function(call, args.verbose)
+            if not function_call_result.parts:
+                raise Exception("Function call result is empty. Expected at least one part in the response.")
+            if function_call_result.parts[0].function_response is None:
+                raise Exception("Function response is missing in the function call result. Expected a function response in the first part.")
+            if function_call_result.parts[0].function_response.response is None:
+                raise Exception("Function response is empty in the function call result. Expected a response in the function response.")
+            function_results.append(function_call_result.parts[0])
+            if args.verbose:
+                print(f"-> {function_call_result.parts[0].function_response.response}")
+            function_call_response = function_call_result.parts[0].function_response.response
+            result_text = function_call_response.get("result")
+            error_text = function_call_response.get("error")
+            if result_text is not None:
+                print(result_text)
+            elif error_text is not None:
+                print(error_text)
     if not response.function_calls:
         print("Response:")
         print(response.text)
